@@ -2,8 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import crypto from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
 import worker from "../src/worker.js";
-import { createLocalEnv } from "../local-server.mjs";
+import { createD1Adapter, createLocalEnv } from "../local-server.mjs";
 import { DEFAULT_RH124_TEST, DEFAULT_RH124_QUESTIONS } from "../src/rh124-data.js";
 import "../public/js/rh124-seed.js";
 
@@ -235,6 +236,181 @@ test("teacher auth, paper design, bulk import, edit, reorder, and student result
     });
     assert.equal(newLogin.status, 200);
     assert.equal(newLogin.json.usingDefaultPassword, false);
+  } finally {
+    sqliteDb.close();
+  }
+});
+
+test("supports single_choice, multi_select, and written questions with teacher manual checking", async () => {
+  const { env, sqliteDb } = createLocalEnv({ dbPath: ":memory:" });
+  try {
+    const login = await req(env, "/api/auth/login", {
+      method: "POST",
+      body: { teacherId: "teacher", password: "RedHat@124" }
+    });
+    const authHeaders = { Authorization: `Bearer ${login.json.token}` };
+
+    const createdTest = await req(env, "/api/admin/tests", {
+      method: "POST",
+      headers: authHeaders,
+      body: {
+        title: "RHCSA Mixed Assessment (Objective + Written)",
+        track: "EX200",
+        marks_per_question: 1,
+        status: "published",
+        show_answers_immediately: true
+      }
+    });
+    assert.equal(createdTest.status, 201);
+    const tid = createdTest.json.test.id;
+
+    // 1. Single Choice (1 mark)
+    const q1 = await req(env, `/api/admin/tests/${tid}/questions`, {
+      method: "POST",
+      headers: authHeaders,
+      body: {
+        question_type: "single_choice",
+        question_text: "Which command checks SELinux mode?",
+        option_a: "getenforce",
+        option_b: "setenforce",
+        option_c: "ls -a",
+        option_d: "chmod",
+        correct_option: "A",
+        correct_options: ["A"],
+        marks: 1
+      }
+    });
+    assert.equal(q1.status, 201);
+
+    // 2. Multiple Answers (2 marks)
+    const q2 = await req(env, `/api/admin/tests/${tid}/questions`, {
+      method: "POST",
+      headers: authHeaders,
+      body: {
+        question_type: "multi_select",
+        question_text: "Which TWO commands show disk usage?",
+        option_a: "df -h",
+        option_b: "free -m",
+        option_c: "du -sh /var",
+        option_d: "uptime",
+        correct_options: ["A", "C"],
+        marks: 2
+      }
+    });
+    assert.equal(q2.status, 201);
+    assert.deepEqual(q2.json.question.correct_options, ["A", "C"]);
+
+    // 3. Written Question (5 marks) with Model Answer
+    const q3 = await req(env, `/api/admin/tests/${tid}/questions`, {
+      method: "POST",
+      headers: authHeaders,
+      body: {
+        question_type: "written",
+        question_text: "Write the firewalld command to allow HTTP permanently and reload.",
+        model_answer: "firewall-cmd --permanent --add-service=http && firewall-cmd --reload",
+        marks: 5
+      }
+    });
+    assert.equal(q3.status, 201);
+    assert.equal(q3.json.question.question_type, "written");
+    assert.equal(q3.json.question.marks, 5);
+
+    // Verify public test summary shows total_marks = 8 and written_count = 1
+    const pubList = await req(env, "/api/tests");
+    const mixedMeta = pubList.json.tests.find((t) => t.id === tid);
+    assert.equal(mixedMeta.total_marks, 8);
+    assert.equal(mixedMeta.written_count, 1);
+    assert.equal(mixedMeta.multi_count, 1);
+
+    // Student fetches test — ensure answers & model_answer are NOT leaked
+    const take = await req(env, `/api/tests/${tid}/take`);
+    assert.equal(take.status, 200);
+    assert.equal(take.json.questions.length, 3);
+    for (const q of take.json.questions) {
+      assert.equal(q.model_answer, undefined);
+      assert.equal(q.correct_options, undefined);
+    }
+    assert.equal(take.json.questions[2].questionType, "written");
+    assert.equal(take.json.questions[2].options.length, 0);
+
+    // Student submits: Q1 correct (1 mark), Q2 correct ["A","C"] (2 marks), Q3 written
+    const submit = await req(env, `/api/tests/${tid}/submit`, {
+      method: "POST",
+      body: {
+        studentName: "Amit Kumar",
+        studentIdentifier: "EX200-12",
+        testDate: "2026-12-11",
+        elapsedSeconds: 180,
+        answers: {
+          [q1.json.question.id]: "A",
+          [q2.json.question.id]: ["A", "C"]
+        },
+        writtenAnswers: {
+          [q3.json.question.id]: "firewall-cmd --add-service=http --permanent\nfirewall-cmd --reload"
+        }
+      }
+    });
+    assert.equal(submit.status, 200);
+    assert.equal(submit.json.autoScore, 3);
+    assert.equal(submit.json.score, 3);
+    assert.equal(submit.json.totalMarks, 8);
+    assert.equal(submit.json.gradingStatus, "pending_review");
+    assert.equal(submit.json.pendingWrittenCount, 1);
+
+    const aid = submit.json.attemptId;
+
+    // Out-of-bounds manual marks rejected
+    const badGrade = await req(env, `/api/admin/attempts/${aid}/grade`, {
+      method: "POST",
+      headers: authHeaders,
+      body: {
+        grades: {
+          [q3.json.question.id]: { awardedMarks: 10, feedback: "Too high" }
+        }
+      }
+    });
+    assert.equal(badGrade.status, 400);
+
+    // Teacher marks written question (4.5 / 5)
+    const graded = await req(env, `/api/admin/attempts/${aid}/grade`, {
+      method: "POST",
+      headers: authHeaders,
+      body: {
+        grades: {
+          [q3.json.question.id]: { awardedMarks: 4.5, feedback: "Great answer!" }
+        }
+      }
+    });
+    assert.equal(graded.status, 200);
+    assert.equal(graded.json.attempt.score, 7.5);
+    assert.equal(graded.json.attempt.manual_score, 4.5);
+    assert.equal(graded.json.attempt.grading_status, "graded");
+    assert.equal(graded.json.attempt.pending_written_count, 0);
+    assert.equal(graded.json.attempt.percentage, 94);
+
+    // Student checks receipt later and sees finalized marks + remark
+    const receipt = await req(env, `/api/attempts/${aid}`);
+    assert.equal(receipt.status, 200);
+    assert.equal(receipt.json.score, 7.5);
+    assert.equal(receipt.json.gradingStatus, "graded");
+    assert.equal(receipt.json.review[2].teacherFeedback, "Great answer!");
+  } finally {
+    sqliteDb.close();
+  }
+});
+
+test("sequential SQL migrations 0001 -> 0002 -> 0003 upgrade cleanly and preserve existing RH124 questions", async () => {
+  const sqliteDb = new DatabaseSync(":memory:");
+  try {
+    sqliteDb.exec(fs.readFileSync("migrations/0001_init.sql", "utf8"));
+    sqliteDb.exec(fs.readFileSync("migrations/0002_seed_rh124.sql", "utf8"));
+    sqliteDb.exec(fs.readFileSync("migrations/0003_question_types_and_grading.sql", "utf8"));
+
+    const env = { DB: createD1Adapter(sqliteDb), TEACHER_ID: "teacher", __LOCAL_SQLITE: true };
+    const list = await req(env, "/api/tests");
+    assert.equal(list.status, 200);
+    assert.equal(list.json.tests[0].question_count, 30);
+    assert.equal(list.json.tests[0].total_marks, 30);
   } finally {
     sqliteDb.close();
   }

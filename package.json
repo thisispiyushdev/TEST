@@ -5,8 +5,9 @@
   "description": "Dynamic Red Hat (RH124 / RHCSA) Objective CBT Test Platform & Teacher Studio for Cloudflare Workers + D1",
   "type": "module",
   "scripts": {
+    "dev": "node local-server.mjs",
     "start": "node local-server.mjs",
-    "dev": "wrangler dev",
+    "cf:dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "db:migrate:local": "wrangler d1 migrations apply redhat-cbt-db --local",
     "db:migrate:remote": "wrangler d1 migrations apply redhat-cbt-db --remote",

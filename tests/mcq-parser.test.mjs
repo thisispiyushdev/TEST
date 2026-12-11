@@ -163,3 +163,27 @@ test("detectCommandOptions distinguishes prose options from Linux commands", () 
     true
   );
 });
+
+test("auto-detects multi-select MCQs via Answer: A, C and multiple star markers", () => {
+  const input = `
+1. Which TWO commands inspect disk space usage?
+A) df -h *
+B) du -sh /var *
+C) free -m
+D) uptime
+
+2. Which two files configure static name resolution and DNS?
+A) /etc/hosts
+B) /etc/fstab
+C) /etc/resolv.conf
+D) /etc/passwd
+Answer: A, C
+  `;
+  const res = parseMcqText(input);
+  assert.equal(res.stats.total, 2);
+  assert.equal(res.stats.ready, 2);
+  assert.equal(res.items[0].question_type, "multi_select");
+  assert.deepEqual(res.items[0].correct_options, ["A", "B"]);
+  assert.equal(res.items[1].question_type, "multi_select");
+  assert.deepEqual(res.items[1].correct_options, ["A", "C"]);
+});

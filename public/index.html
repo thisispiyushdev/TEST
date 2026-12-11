@@ -99,119 +99,129 @@
          SCREEN 1: STUDENT DIRECT LOGIN & TEST SELECTOR
          ========================================================= -->
     <div id="start-screen" class="flex-1 flex items-center justify-center p-4 sm:p-6">
-        <div class="w-full max-w-3xl bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden">
-            <!-- Red Hat Banner -->
-            <div class="bg-slate-900 text-white px-6 py-7 sm:px-10 border-b-4 border-redhat-600">
-                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-                    <div id="start-track-badge" class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-redhat-600/20 border border-redhat-600/40 text-red-300 text-xs font-semibold tracking-wider uppercase">
-                        <span class="w-2 h-2 rounded-full bg-redhat-600"></span>
-                        <span>RH124 • RHCSA Preparation</span>
+        <div class="w-full max-w-3xl space-y-4">
+            <div class="bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden">
+                <!-- Red Hat Banner -->
+                <div class="bg-slate-900 text-white px-6 py-7 sm:px-10 border-b-4 border-redhat-600">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <div id="start-track-badge" class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-redhat-600/20 border border-redhat-600/40 text-red-300 text-xs font-semibold tracking-wider uppercase">
+                            <span class="w-2 h-2 rounded-full bg-redhat-600"></span>
+                            <span>RH124 • RHCSA Preparation</span>
+                        </div>
+                        <span class="text-xs text-slate-400 font-mono">Red Hat CBT Exam</span>
                     </div>
-                    <span class="text-xs text-slate-400 font-mono">Objective CBT Exam</span>
+                    <h1 id="start-test-title" class="text-2xl sm:text-3xl font-bold tracking-tight text-white">
+                        Red Hat System Administration I (RH124 — Book 1)
+                    </h1>
+                    <p id="start-test-subtitle" class="text-slate-300 mt-1.5 text-sm sm:text-base">
+                        RHCSA Preparation — Objective Test Paper
+                    </p>
                 </div>
-                <h1 id="start-test-title" class="text-2xl sm:text-3xl font-bold tracking-tight text-white">
-                    Red Hat System Administration I (RH124 — Book 1)
-                </h1>
-                <p id="start-test-subtitle" class="text-slate-300 mt-1.5 text-sm sm:text-base">
-                    RHCSA Preparation — Objective Test Paper
-                </p>
+
+                <div class="p-6 sm:p-10 space-y-6">
+                    <!-- Test Paper Selector -->
+                    <div id="student-test-selector-wrap" class="hidden space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <label class="text-xs font-bold text-slate-500 uppercase tracking-wider">Select Red Hat Test Paper</label>
+                            <span id="published-tests-count" class="text-xs text-slate-500 font-medium"></span>
+                        </div>
+                        <div id="student-test-cards" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+                    </div>
+
+                    <!-- Dynamic Overview Cards -->
+                    <div class="grid grid-cols-3 gap-3 text-center">
+                        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                            <div id="start-stat-questions" class="text-xl font-bold text-slate-900">30</div>
+                            <div class="text-xs text-slate-500 font-medium mt-0.5">Questions</div>
+                        </div>
+                        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                            <div id="start-stat-marks" class="text-xl font-bold text-slate-900">30</div>
+                            <div class="text-xs text-slate-500 font-medium mt-0.5">Total Marks</div>
+                        </div>
+                        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                            <div id="start-stat-mode" class="text-xl font-bold text-redhat-600">MCQ</div>
+                            <div id="start-stat-mode-sub" class="text-xs text-slate-500 font-medium mt-0.5">1 Mark Each</div>
+                        </div>
+                    </div>
+
+                    <!-- Dynamic Instructions Box -->
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 sm:p-5">
+                        <h2 class="text-sm font-semibold text-slate-800 uppercase tracking-wider mb-2.5">Test Instructions</h2>
+                        <p id="start-test-description" class="hidden text-sm text-slate-600 mb-3"></p>
+                        <ul id="start-instructions-list" class="space-y-2 text-sm text-slate-600 list-disc list-inside">
+                            <li>Loading test instructions...</li>
+                        </ul>
+                    </div>
+
+                    <!-- No Published Tests Empty State -->
+                    <div id="no-published-tests-box" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-5 text-center space-y-2">
+                        <div class="text-sm font-semibold text-amber-900">No published Red Hat tests available right now.</div>
+                        <p class="text-xs text-amber-800">If you are the instructor, sign in via <strong>Teacher Login</strong> above to publish or create a test paper.</p>
+                    </div>
+
+                    <!-- Direct Student Login Form -->
+                    <form id="start-form" class="space-y-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                            <div class="sm:col-span-1">
+                                <label for="student-name" class="block text-sm font-medium text-slate-700 mb-1.5">
+                                    Student Name <span class="text-redhat-600">*</span>
+                                </label>
+                                <input
+                                    type="text"
+                                    id="student-name"
+                                    required
+                                    placeholder="Enter full name"
+                                    autocomplete="name"
+                                    class="w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-redhat-600 focus:border-redhat-600 transition"
+                                >
+                            </div>
+                            <div>
+                                <label for="student-identifier" class="block text-sm font-medium text-slate-700 mb-1.5">
+                                    Batch / Roll No. <span class="text-slate-400 text-xs font-normal">(Optional)</span>
+                                </label>
+                                <input
+                                    type="text"
+                                    id="student-identifier"
+                                    placeholder="e.g. RH124-B1"
+                                    autocomplete="off"
+                                    class="w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-redhat-600 focus:border-redhat-600 transition"
+                                >
+                            </div>
+                            <div>
+                                <label for="test-date" class="block text-sm font-medium text-slate-700 mb-1.5">
+                                    Date
+                                </label>
+                                <input
+                                    type="date"
+                                    id="test-date"
+                                    required
+                                    class="w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-redhat-600 focus:border-redhat-600 transition"
+                                >
+                            </div>
+                        </div>
+
+                        <div id="start-error" class="hidden text-sm text-redhat-600 font-medium"></div>
+
+                        <button
+                            id="btn-start-test"
+                            type="submit"
+                            class="w-full py-3.5 px-6 bg-redhat-600 hover:bg-redhat-700 active:bg-redhat-800 text-white font-semibold rounded-xl shadow-sm transition flex items-center justify-center gap-2 text-base disabled:opacity-50"
+                        >
+                            <span>Start Test</span>
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"></path>
+                            </svg>
+                        </button>
+                    </form>
+                </div>
             </div>
 
-            <div class="p-6 sm:p-10 space-y-6">
-                <!-- Test Paper Selector (auto-shown when multiple published tests exist) -->
-                <div id="student-test-selector-wrap" class="hidden space-y-2.5">
-                    <div class="flex items-center justify-between">
-                        <label class="text-xs font-bold text-slate-500 uppercase tracking-wider">Select Red Hat Test Paper</label>
-                        <span id="published-tests-count" class="text-xs text-slate-500 font-medium"></span>
-                    </div>
-                    <div id="student-test-cards" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+            <!-- Recent Attempt Results Strip (for checking teacher-graded written marks) -->
+            <div id="recent-attempts-box" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Your Recent Submissions (Check Result / Written Grades)</span>
                 </div>
-
-                <!-- Dynamic Overview Cards -->
-                <div class="grid grid-cols-3 gap-3 text-center">
-                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
-                        <div id="start-stat-questions" class="text-xl font-bold text-slate-900">30</div>
-                        <div class="text-xs text-slate-500 font-medium mt-0.5">Questions</div>
-                    </div>
-                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
-                        <div id="start-stat-marks" class="text-xl font-bold text-slate-900">30</div>
-                        <div class="text-xs text-slate-500 font-medium mt-0.5">Total Marks</div>
-                    </div>
-                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
-                        <div id="start-stat-mode" class="text-xl font-bold text-redhat-600">MCQ</div>
-                        <div id="start-stat-mode-sub" class="text-xs text-slate-500 font-medium mt-0.5">1 Mark Each</div>
-                    </div>
-                </div>
-
-                <!-- Dynamic Instructions Box -->
-                <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 sm:p-5">
-                    <h2 class="text-sm font-semibold text-slate-800 uppercase tracking-wider mb-2.5">Test Instructions</h2>
-                    <p id="start-test-description" class="hidden text-sm text-slate-600 mb-3"></p>
-                    <ul id="start-instructions-list" class="space-y-2 text-sm text-slate-600 list-disc list-inside">
-                        <li>Loading test instructions...</li>
-                    </ul>
-                </div>
-
-                <!-- No Published Tests Empty State -->
-                <div id="no-published-tests-box" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-5 text-center space-y-2">
-                    <div class="text-sm font-semibold text-amber-900">No published Red Hat tests available right now.</div>
-                    <p class="text-xs text-amber-800">If you are the instructor, sign in via <strong>Teacher Login</strong> above to publish or create a test paper.</p>
-                </div>
-
-                <!-- Direct Student Login Form -->
-                <form id="start-form" class="space-y-4">
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                        <div class="sm:col-span-1">
-                            <label for="student-name" class="block text-sm font-medium text-slate-700 mb-1.5">
-                                Student Name <span class="text-redhat-600">*</span>
-                            </label>
-                            <input
-                                type="text"
-                                id="student-name"
-                                required
-                                placeholder="Enter full name"
-                                autocomplete="name"
-                                class="w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-redhat-600 focus:border-redhat-600 transition"
-                            >
-                        </div>
-                        <div>
-                            <label for="student-identifier" class="block text-sm font-medium text-slate-700 mb-1.5">
-                                Batch / Roll No. <span class="text-slate-400 text-xs font-normal">(Optional)</span>
-                            </label>
-                            <input
-                                type="text"
-                                id="student-identifier"
-                                placeholder="e.g. RH124-B1"
-                                autocomplete="off"
-                                class="w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-redhat-600 focus:border-redhat-600 transition"
-                            >
-                        </div>
-                        <div>
-                            <label for="test-date" class="block text-sm font-medium text-slate-700 mb-1.5">
-                                Date
-                            </label>
-                            <input
-                                type="date"
-                                id="test-date"
-                                required
-                                class="w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-redhat-600 focus:border-redhat-600 transition"
-                            >
-                        </div>
-                    </div>
-
-                    <div id="start-error" class="hidden text-sm text-redhat-600 font-medium"></div>
-
-                    <button
-                        id="btn-start-test"
-                        type="submit"
-                        class="w-full py-3.5 px-6 bg-redhat-600 hover:bg-redhat-700 active:bg-redhat-800 text-white font-semibold rounded-xl shadow-sm transition flex items-center justify-center gap-2 text-base disabled:opacity-50"
-                    >
-                        <span>Start Test</span>
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"></path>
-                        </svg>
-                    </button>
-                </form>
+                <div id="recent-attempts-list" class="flex flex-wrap gap-2"></div>
             </div>
         </div>
     </div>
@@ -291,7 +301,7 @@
                             Flag for Review
                         </button>
                         <button id="btn-clear-choice" type="button" class="px-3.5 py-2.5 rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-100 text-xs sm:text-sm font-medium transition">
-                            Clear Selection
+                            Clear Answer
                         </button>
                     </div>
 
@@ -377,10 +387,13 @@
         <div class="max-w-5xl mx-auto space-y-6">
             <div class="flex flex-wrap items-center justify-between gap-4 no-print">
                 <div>
-                    <h1 class="text-xl sm:text-2xl font-bold text-slate-900">Test Result & Answer Key</h1>
+                    <h1 class="text-xl sm:text-2xl font-bold text-slate-900">Test Result &amp; Answer Key</h1>
                     <p id="res-test-subtitle" class="text-sm text-slate-500">Red Hat System Administration I (RH124 — Book 1)</p>
                 </div>
-                <div class="flex items-center gap-3">
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <button id="btn-refresh-result-status" type="button" class="hidden px-3.5 py-2.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-sm font-semibold transition">
+                        Refresh Teacher Marks
+                    </button>
                     <button id="btn-print-result" type="button" class="px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold transition flex items-center gap-2 shadow-xs">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path>
@@ -391,6 +404,18 @@
                         Start New Test (Next Student)
                     </button>
                 </div>
+            </div>
+
+            <!-- Pending Written Review Banner -->
+            <div id="res-pending-review-banner" class="hidden bg-amber-50 border border-amber-300 rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+                <div class="space-y-0.5">
+                    <div class="text-sm font-bold text-amber-900 flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                        <span id="res-pending-title">Written Answers Pending Teacher Checking</span>
+                    </div>
+                    <p id="res-pending-desc" class="text-xs sm:text-sm text-amber-800"></p>
+                </div>
+                <span id="res-attempt-code-badge" class="font-mono text-xs bg-white border border-amber-200 px-3 py-1.5 rounded-lg text-amber-900"></span>
             </div>
 
             <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
@@ -432,7 +457,7 @@
                         <div id="res-incorrect" class="text-2xl font-bold text-red-700 mt-1 font-mono">0</div>
                     </div>
                     <div class="col-span-2 sm:col-span-1 bg-slate-50 border border-slate-200 rounded-xl p-4">
-                        <div class="text-xs font-semibold text-slate-500 uppercase">Unanswered</div>
+                        <div id="res-fifth-label" class="text-xs font-semibold text-slate-500 uppercase">Unanswered</div>
                         <div id="res-unanswered" class="text-2xl font-bold text-slate-700 mt-1 font-mono">0</div>
                     </div>
                 </div>
@@ -440,7 +465,7 @@
 
             <div id="res-answers-held-notice" class="hidden bg-slate-900 text-white rounded-2xl p-6 text-center space-y-1.5 border border-slate-800">
                 <div class="text-base font-bold">Response Recorded Successfully</div>
-                <p class="text-sm text-slate-300">Your Red Hat instructor has configured this exam to hold the detailed answer key until review time.</p>
+                <p class="text-sm text-slate-300">Your Red Hat instructor has configured this exam to hold the detailed MCQ answer key until review time.</p>
             </div>
 
             <div id="res-review-section" class="space-y-4">
@@ -451,7 +476,7 @@
                             All (<span id="tab-all-count">30</span>)
                         </button>
                         <button data-filter="incorrect" class="review-filter-btn px-4 py-1.5 rounded-lg text-sm font-semibold text-slate-600 hover:text-slate-900 transition">
-                            Incorrect (<span id="tab-incorrect-count">0</span>)
+                            Needs Review / Wrong (<span id="tab-incorrect-count">0</span>)
                         </button>
                         <button data-filter="correct" class="review-filter-btn px-4 py-1.5 rounded-lg text-sm font-semibold text-slate-600 hover:text-slate-900 transition">
                             Correct (<span id="tab-correct-count">0</span>)
@@ -525,13 +550,12 @@
     <div id="teacher-screen" class="hidden flex-1 py-6 px-4 sm:px-6">
         <div class="max-w-7xl mx-auto space-y-6">
 
-            <!-- Default password warning -->
             <div id="default-pw-banner" class="hidden bg-amber-50 border border-amber-200 rounded-2xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
                 <div class="flex items-center gap-2.5 text-sm text-amber-900">
                     <svg class="w-5 h-5 text-amber-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
                     </svg>
-                    <span>You are currently using the default teacher password. Update it in <strong>Account &amp; Cloudflare</strong> before sharing with students online.</span>
+                    <span>You are currently using the default teacher password. Update it in <strong>Account &amp; Cloudflare</strong> before sharing publicly.</span>
                 </div>
                 <button id="btn-banner-goto-settings" type="button" class="px-3 py-1.5 rounded-lg bg-amber-900 text-white text-xs font-semibold hover:bg-amber-800 transition">
                     Change Password
@@ -545,7 +569,7 @@
                         <span class="px-2 py-0.5 rounded bg-redhat-600 text-white text-[11px] font-bold uppercase tracking-wider">Red Hat Studio</span>
                         <h1 class="text-lg sm:text-xl font-bold text-slate-900">Instructor Test &amp; Question Designer</h1>
                     </div>
-                    <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Manage Red Hat CBT papers, auto-detect pasted MCQs, write questions, and review student scores.</p>
+                    <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Add single-choice, multiple-answer, or written questions one by one, bulk paste MCQs, and check student answers.</p>
                 </div>
 
                 <div class="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200">
@@ -555,8 +579,9 @@
                     <button data-teacher-tab="designer" class="teacher-tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition">
                         Question Designer
                     </button>
-                    <button data-teacher-tab="attempts" class="teacher-tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition">
-                        Student Results
+                    <button data-teacher-tab="attempts" class="teacher-tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition flex items-center gap-1.5">
+                        <span>Results &amp; Checking</span>
+                        <span id="nav-pending-badge" class="hidden px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-bold leading-none">0</span>
                     </button>
                     <button data-teacher-tab="settings" class="teacher-tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition">
                         Account &amp; Cloudflare
@@ -582,9 +607,8 @@
                 <div id="teacher-tests-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
             </section>
 
-            <!-- TAB 2: QUESTION DESIGNER (SMART PASTE + MANUAL WRITER + EXISTING BANK) -->
+            <!-- TAB 2: QUESTION DESIGNER -->
             <section id="teacher-tab-designer" class="hidden space-y-6">
-                <!-- Selected Paper Toolbar -->
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
                     <div class="flex flex-wrap items-center gap-3 min-w-0 flex-1">
                         <label for="designer-test-select" class="text-xs font-bold uppercase tracking-wider text-slate-500 shrink-0">Editing Paper:</label>
@@ -602,24 +626,169 @@
                     </div>
                 </div>
 
-                <!-- Mode Switcher: Smart Bulk Paste vs Manual Composer -->
+                <!-- Mode Switcher: Manual One-by-One Composer (Default) vs Smart Bulk Paste -->
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
                     <div class="border-b border-slate-200 px-5 pt-4 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70">
                         <div class="flex items-center gap-2">
-                            <button data-composer-mode="paste" class="composer-mode-btn px-4 py-2.5 text-sm font-semibold border-b-2 border-redhat-600 text-redhat-600 transition">
+                            <button data-composer-mode="manual" class="composer-mode-btn px-4 py-2.5 text-sm font-semibold border-b-2 border-redhat-600 text-redhat-600 transition">
+                                Add Question (One by One)
+                            </button>
+                            <button data-composer-mode="paste" class="composer-mode-btn px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition">
                                 Smart Paste Auto-Detect (Bulk MCQs)
                             </button>
-                            <button data-composer-mode="manual" class="composer-mode-btn px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition">
-                                Write Question Manually
-                            </button>
                         </div>
-                        <span class="text-xs text-slate-500 pb-2">Paste raw MCQs or type one-by-one — both support inline <code class="cmd-code">`command`</code> formatting</span>
+                        <span class="text-xs text-slate-500 pb-2">Supports Single Choice, Multiple Answers &amp; Written Questions</span>
                     </div>
 
-                    <!-- SUB-PANEL A: SMART PASTE AUTO-DETECT -->
-                    <div id="composer-paste-panel" class="p-5 sm:p-6 space-y-5">
+                    <!-- SUB-PANEL A: MANUAL ONE-BY-ONE QUESTION WRITER (ALL 3 TYPES) -->
+                    <div id="composer-manual-panel" class="p-5 sm:p-6">
+                        <form id="manual-question-form" class="space-y-5 max-w-4xl">
+                            <!-- 1. Question Type Chooser -->
+                            <div>
+                                <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">1. Select Question Type</label>
+                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                    <button type="button" data-mq-type="single_choice" class="mq-type-btn text-left p-3.5 rounded-xl border-2 border-redhat-600 bg-redhat-50/60 transition">
+                                        <div class="flex items-center justify-between mb-1">
+                                            <span class="text-sm font-bold text-slate-900">Single Choice (MCQ)</span>
+                                            <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-redhat-600 text-white">Auto-Checked</span>
+                                        </div>
+                                        <div class="text-xs text-slate-600">4 options (A–D), only 1 correct answer</div>
+                                    </button>
+
+                                    <button type="button" data-mq-type="multi_select" class="mq-type-btn text-left p-3.5 rounded-xl border-2 border-slate-200 bg-white hover:border-slate-300 transition">
+                                        <div class="flex items-center justify-between mb-1">
+                                            <span class="text-sm font-bold text-slate-900">Multiple Answers</span>
+                                            <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-slate-800 text-white">Auto-Checked</span>
+                                        </div>
+                                        <div class="text-xs text-slate-600">Checkboxes (A–D), 2 or more correct answers</div>
+                                    </button>
+
+                                    <button type="button" data-mq-type="written" class="mq-type-btn text-left p-3.5 rounded-xl border-2 border-slate-200 bg-white hover:border-slate-300 transition">
+                                        <div class="flex items-center justify-between mb-1">
+                                            <span class="text-sm font-bold text-slate-900">Written / Subjective</span>
+                                            <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-amber-600 text-white">Teacher Marks</span>
+                                        </div>
+                                        <div class="text-xs text-slate-600">Student types answer; teacher checks &amp; marks</div>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- 2. Question Prompt + Marks + Topic -->
+                            <div class="space-y-3">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <label for="mq-question" class="text-sm font-bold text-slate-800">2. Question Prompt <span class="text-redhat-600">*</span></label>
+                                    <button id="btn-wrap-backticks" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs font-mono font-semibold text-slate-700 transition">
+                                        Wrap selection in `code`
+                                    </button>
+                                </div>
+
+                                <textarea
+                                    id="mq-question"
+                                    rows="3"
+                                    required
+                                    placeholder="Type your Red Hat question here... Use `backticks` around commands or file paths like `/etc/fstab`."
+                                    class="w-full p-3.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-redhat-600 text-sm sm:text-base"
+                                ></textarea>
+
+                                <div id="mq-live-preview-box" class="hidden bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm text-slate-800">
+                                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Student Preview</span>
+                                    <div id="mq-live-preview-text"></div>
+                                </div>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                    <div>
+                                        <label for="mq-marks" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Marks (0 = Paper Default)</label>
+                                        <input id="mq-marks" type="number" min="0" max="100" value="0" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-redhat-600">
+                                    </div>
+                                    <div class="sm:col-span-2">
+                                        <label for="mq-topic" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Red Hat Topic (Optional)</label>
+                                        <input id="mq-topic" type="text" placeholder="e.g. SELinux, LVM, systemd, Permissions" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-redhat-600">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 3. Options Section (Visible for Single Choice & Multiple Answers) -->
+                            <div id="mq-options-section" class="space-y-3">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <span id="mq-options-heading" class="text-sm font-bold text-slate-800">3. Answer Options (A–D) <span class="text-redhat-600">*</span></span>
+                                    <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-600 cursor-pointer">
+                                        <input id="mq-is-command" type="checkbox" class="rounded border-slate-300 text-redhat-600 focus:ring-redhat-600">
+                                        <span>Render options in monospace command font</span>
+                                    </label>
+                                </div>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div class="flex items-center gap-2">
+                                        <button type="button" data-mq-correct="A" class="mq-correct-btn w-10 h-10 rounded-xl border border-slate-300 bg-slate-100 font-bold text-sm text-slate-700 hover:border-emerald-500 transition shrink-0">A</button>
+                                        <input id="mq-opt-a" type="text" placeholder="Option A" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-redhat-600">
+                                    </div>
+                                    <div class="flex items-center gap-2">
+                                        <button type="button" data-mq-correct="B" class="mq-correct-btn w-10 h-10 rounded-xl border border-slate-300 bg-slate-100 font-bold text-sm text-slate-700 hover:border-emerald-500 transition shrink-0">B</button>
+                                        <input id="mq-opt-b" type="text" placeholder="Option B" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-redhat-600">
+                                    </div>
+                                    <div class="flex items-center gap-2">
+                                        <button type="button" data-mq-correct="C" class="mq-correct-btn w-10 h-10 rounded-xl border border-slate-300 bg-slate-100 font-bold text-sm text-slate-700 hover:border-emerald-500 transition shrink-0">C</button>
+                                        <input id="mq-opt-c" type="text" placeholder="Option C" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-redhat-600">
+                                    </div>
+                                    <div class="flex items-center gap-2">
+                                        <button type="button" data-mq-correct="D" class="mq-correct-btn w-10 h-10 rounded-xl border border-slate-300 bg-slate-100 font-bold text-sm text-slate-700 hover:border-emerald-500 transition shrink-0">D</button>
+                                        <input id="mq-opt-d" type="text" placeholder="Option D" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-redhat-600">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 4. Dedicated Answer Key Section Right Below Question -->
+                            <div class="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 sm:p-5 space-y-3">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <span class="text-sm font-bold text-emerald-950">4. Answer for This Question (Teacher Answer Key)</span>
+                                    <span id="mq-answer-mode-hint" class="text-xs font-medium text-emerald-800">Select the 1 correct option below</span>
+                                </div>
+
+                                <!-- Choice Answer Picker Pills (for single_choice & multi_select) -->
+                                <div id="mq-choice-answer-box" class="space-y-2.5">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <button type="button" data-mq-correct="A" class="mq-ans-pill px-4 py-2 rounded-xl border text-xs sm:text-sm font-bold transition">Option A</button>
+                                        <button type="button" data-mq-correct="B" class="mq-ans-pill px-4 py-2 rounded-xl border text-xs sm:text-sm font-bold transition">Option B</button>
+                                        <button type="button" data-mq-correct="C" class="mq-ans-pill px-4 py-2 rounded-xl border text-xs sm:text-sm font-bold transition">Option C</button>
+                                        <button type="button" data-mq-correct="D" class="mq-ans-pill px-4 py-2 rounded-xl border text-xs sm:text-sm font-bold transition">Option D</button>
+                                    </div>
+                                    <div id="mq-selected-answer-summary" class="text-xs font-mono text-emerald-900 bg-white/80 border border-emerald-200 rounded-xl px-3.5 py-2">
+                                        Selected Answer: B
+                                    </div>
+                                </div>
+
+                                <!-- Written Model / Expected Answer Textarea (for written questions, also optional note) -->
+                                <div id="mq-written-answer-box" class="hidden space-y-2">
+                                    <label for="mq-model-answer" class="block text-xs font-bold uppercase tracking-wider text-emerald-900">
+                                        Expected / Model Answer (Used as reference when teacher checks &amp; marks student answers)
+                                    </label>
+                                    <textarea
+                                        id="mq-model-answer"
+                                        rows="3"
+                                        placeholder="Write the expected command, configuration snippet, or key answer points here..."
+                                        class="w-full p-3 rounded-xl border border-emerald-300 bg-white font-mono text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                                    ></textarea>
+                                </div>
+
+                                <div>
+                                    <label for="mq-explanation" class="block text-xs font-bold uppercase tracking-wider text-emerald-900 mb-1">Answer Explanation / Note (Optional)</label>
+                                    <input id="mq-explanation" type="text" placeholder="Shown to students in Answer Review after test submission" class="w-full px-3.5 py-2 rounded-xl border border-emerald-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600">
+                                </div>
+                            </div>
+
+                            <div class="flex flex-wrap items-center justify-end gap-3 pt-2 border-t border-slate-100">
+                                <button id="btn-mq-reset" type="button" class="px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs sm:text-sm font-semibold text-slate-700 transition">
+                                    Reset Form
+                                </button>
+                                <button id="btn-mq-save-next" type="submit" class="px-5 py-2.5 rounded-xl bg-redhat-600 hover:bg-redhat-700 text-white text-xs sm:text-sm font-semibold transition shadow-sm">
+                                    Save &amp; Add Next Question
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- SUB-PANEL B: SMART PASTE AUTO-DETECT -->
+                    <div id="composer-paste-panel" class="hidden p-5 sm:p-6 space-y-5">
                         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                            <!-- Paste Input Area -->
                             <div class="lg:col-span-5 space-y-3">
                                 <div class="flex items-center justify-between gap-2">
                                     <label for="smart-paste-input" class="text-sm font-bold text-slate-800">Paste Questions &amp; Answers Here</label>
@@ -636,15 +805,14 @@
                                 <textarea
                                     id="smart-paste-input"
                                     rows="14"
-                                    placeholder="Paste 1 or 50 MCQs here in any format...&#10;&#10;Example:&#10;1. Which command reloads firewalld rules permanently?&#10;A) firewall-cmd --reload&#10;B) systemctl restart network&#10;C) iptables -F&#10;D) nmcli reload&#10;Answer: A"
+                                    placeholder="Paste single or multiple-answer MCQs here...&#10;&#10;Example:&#10;1. Which command reloads firewalld permanently?&#10;A) firewall-cmd --reload&#10;B) systemctl restart network&#10;C) iptables -F&#10;D) nmcli con reload&#10;Answer: A"
                                     class="w-full p-4 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white font-mono text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-redhat-600 focus:border-redhat-600 transition leading-relaxed"
                                 ></textarea>
 
                                 <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-600 space-y-1">
-                                    <div class="font-semibold text-slate-700">Auto-Detects All Common Formats:</div>
-                                    <div>• Numbered (<code class="cmd-code">1.</code>, <code class="cmd-code">Q1)</code>, <code class="cmd-code">Question 1:</code>) or unnumbered blocks</div>
-                                    <div>• Options <code class="cmd-code">A)</code>, <code class="cmd-code">a.</code>, <code class="cmd-code">(A)</code>, horizontal options, or JSON</div>
-                                    <div>• Answers via <code class="cmd-code">Answer: B</code>, <code class="cmd-code">Ans: C</code>, <code class="cmd-code">*</code>, <code class="cmd-code">[correct]</code>, bolding, or bottom Answer Key</div>
+                                    <div class="font-semibold text-slate-700">Auto-Detects Single &amp; Multi-Answer MCQs:</div>
+                                    <div>• Supports <code class="cmd-code">1.</code>, <code class="cmd-code">Q1)</code>, <code class="cmd-code">A)</code>, <code class="cmd-code">(A)</code>, horizontal options, JSON</div>
+                                    <div>• Single answer (<code class="cmd-code">Answer: B</code>) or multiple (<code class="cmd-code">Answer: A, C</code> or multiple <code class="cmd-code">*</code>)</div>
                                 </div>
 
                                 <button id="btn-run-detect" type="button" class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition">
@@ -652,7 +820,6 @@
                                 </button>
                             </div>
 
-                            <!-- Live Detected Preview & Inline Fixer -->
                             <div class="lg:col-span-7 space-y-4">
                                 <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3">
                                     <div id="paste-stats-bar" class="text-xs sm:text-sm font-semibold text-slate-700">
@@ -677,85 +844,6 @@
                             </div>
                         </div>
                     </div>
-
-                    <!-- SUB-PANEL B: MANUAL QUESTION WRITER -->
-                    <div id="composer-manual-panel" class="hidden p-5 sm:p-6">
-                        <form id="manual-question-form" class="space-y-5 max-w-4xl">
-                            <div class="flex flex-wrap items-center justify-between gap-2">
-                                <label for="mq-question" class="text-sm font-bold text-slate-800">Question Prompt <span class="text-redhat-600">*</span></label>
-                                <div class="flex items-center gap-2">
-                                    <button id="btn-wrap-backticks" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs font-mono font-semibold text-slate-700 transition">
-                                        Wrap selection in `code`
-                                    </button>
-                                </div>
-                            </div>
-
-                            <textarea
-                                id="mq-question"
-                                rows="3"
-                                required
-                                placeholder="Type your Red Hat question here... Use `backticks` around commands or file paths like `/etc/fstab`."
-                                class="w-full p-3.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-redhat-600 text-sm sm:text-base"
-                            ></textarea>
-
-                            <div id="mq-live-preview-box" class="hidden bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm text-slate-800">
-                                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Student Preview</span>
-                                <div id="mq-live-preview-text"></div>
-                            </div>
-
-                            <div>
-                                <div class="flex items-center justify-between mb-2">
-                                    <span class="text-sm font-bold text-slate-800">Options &amp; Correct Answer <span class="text-redhat-600">*</span></span>
-                                    <span class="text-xs text-slate-500">Click letter button (A–D) to set the correct answer</span>
-                                </div>
-                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                    <div class="flex items-center gap-2">
-                                        <button type="button" data-mq-correct="A" class="mq-correct-btn w-10 h-10 rounded-xl border border-slate-300 bg-slate-100 font-bold text-sm text-slate-700 hover:border-emerald-500 transition shrink-0">A</button>
-                                        <input id="mq-opt-a" type="text" required placeholder="Option A" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-redhat-600">
-                                    </div>
-                                    <div class="flex items-center gap-2">
-                                        <button type="button" data-mq-correct="B" class="mq-correct-btn w-10 h-10 rounded-xl border border-slate-300 bg-slate-100 font-bold text-sm text-slate-700 hover:border-emerald-500 transition shrink-0">B</button>
-                                        <input id="mq-opt-b" type="text" required placeholder="Option B" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-redhat-600">
-                                    </div>
-                                    <div class="flex items-center gap-2">
-                                        <button type="button" data-mq-correct="C" class="mq-correct-btn w-10 h-10 rounded-xl border border-slate-300 bg-slate-100 font-bold text-sm text-slate-700 hover:border-emerald-500 transition shrink-0">C</button>
-                                        <input id="mq-opt-c" type="text" required placeholder="Option C" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-redhat-600">
-                                    </div>
-                                    <div class="flex items-center gap-2">
-                                        <button type="button" data-mq-correct="D" class="mq-correct-btn w-10 h-10 rounded-xl border border-slate-300 bg-slate-100 font-bold text-sm text-slate-700 hover:border-emerald-500 transition shrink-0">D</button>
-                                        <input id="mq-opt-d" type="text" required placeholder="Option D" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-redhat-600">
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                                <div>
-                                    <label for="mq-topic" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Red Hat Topic (Optional)</label>
-                                    <input id="mq-topic" type="text" placeholder="e.g. SELinux, LVM, systemd" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-redhat-600">
-                                </div>
-                                <div class="sm:col-span-2">
-                                    <label for="mq-explanation" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Answer Explanation (Optional)</label>
-                                    <input id="mq-explanation" type="text" placeholder="Shown to students in Answer Review after test submission" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-redhat-600">
-                                </div>
-                            </div>
-
-                            <div class="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-slate-100">
-                                <label class="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
-                                    <input id="mq-is-command" type="checkbox" class="rounded border-slate-300 text-redhat-600 focus:ring-redhat-600">
-                                    <span>Render options in monospace command font</span>
-                                </label>
-
-                                <div class="flex items-center gap-3">
-                                    <button id="btn-mq-reset" type="button" class="px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs sm:text-sm font-semibold text-slate-700 transition">
-                                        Reset Form
-                                    </button>
-                                    <button id="btn-mq-save-next" type="submit" class="px-5 py-2.5 rounded-xl bg-redhat-600 hover:bg-redhat-700 text-white text-xs sm:text-sm font-semibold transition shadow-sm">
-                                        Save &amp; Add Another
-                                    </button>
-                                </div>
-                            </div>
-                        </form>
-                    </div>
                 </div>
 
                 <!-- EXISTING QUESTIONS IN SELECTED TEST PAPER -->
@@ -763,7 +851,7 @@
                     <div class="flex flex-wrap items-center justify-between gap-3">
                         <div>
                             <h3 class="text-base font-bold text-slate-900">Questions Inside This Paper (<span id="designer-q-count">0</span>)</h3>
-                            <p class="text-xs text-slate-500">Edit, reorder, duplicate, or remove questions anytime. Changes go live immediately for students.</p>
+                            <p class="text-xs text-slate-500">Edit, reorder, or delete any question anytime. Changes go live immediately for students.</p>
                         </div>
                         <input
                             id="designer-search-input"
@@ -777,14 +865,19 @@
                 </div>
             </section>
 
-            <!-- TAB 3: STUDENT SUBMISSIONS -->
+            <!-- TAB 3: STUDENT SUBMISSIONS & WRITTEN GRADING -->
             <section id="teacher-tab-attempts" class="hidden space-y-5">
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
                     <div class="flex flex-wrap items-center gap-3 flex-1">
                         <select id="attempts-test-filter" class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-redhat-600">
                             <option value="all">All Red Hat Tests</option>
                         </select>
-                        <input id="attempts-search" type="search" placeholder="Search student name or batch..." class="px-3.5 py-2 rounded-xl border border-slate-300 text-sm w-full sm:w-64 focus:outline-none focus:ring-2 focus:ring-redhat-600">
+                        <select id="attempts-status-filter" class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-redhat-600">
+                            <option value="all">All Statuses</option>
+                            <option value="pending_review">Needs Checking (Written)</option>
+                            <option value="graded">Fully Graded</option>
+                        </select>
+                        <input id="attempts-search" type="search" placeholder="Search student name or batch..." class="px-3.5 py-2 rounded-xl border border-slate-300 text-sm w-full sm:w-56 focus:outline-none focus:ring-2 focus:ring-redhat-600">
                     </div>
                     <div class="flex items-center gap-2">
                         <button id="btn-refresh-attempts" type="button" class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition">
@@ -803,16 +896,16 @@
                         <div id="kpi-attempts-total" class="text-2xl font-bold font-mono text-slate-900 mt-1">0</div>
                     </div>
                     <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+                        <div class="text-xs font-semibold uppercase text-slate-500">Needs Checking</div>
+                        <div id="kpi-attempts-pending" class="text-2xl font-bold font-mono text-amber-600 mt-1">0</div>
+                    </div>
+                    <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
                         <div class="text-xs font-semibold uppercase text-slate-500">Average Score</div>
                         <div id="kpi-attempts-avg" class="text-2xl font-bold font-mono text-redhat-600 mt-1">0%</div>
                     </div>
                     <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
-                        <div class="text-xs font-semibold uppercase text-slate-500">Highest Score</div>
-                        <div id="kpi-attempts-high" class="text-2xl font-bold font-mono text-emerald-700 mt-1">0%</div>
-                    </div>
-                    <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
                         <div class="text-xs font-semibold uppercase text-slate-500">Pass Rate (&ge;70%)</div>
-                        <div id="kpi-attempts-pass" class="text-2xl font-bold font-mono text-slate-900 mt-1">0%</div>
+                        <div id="kpi-attempts-pass" class="text-2xl font-bold font-mono text-emerald-700 mt-1">0%</div>
                     </div>
                 </div>
 
@@ -824,6 +917,7 @@
                                 <tr class="bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase text-slate-500 tracking-wider">
                                     <th class="py-3 px-4">Student</th>
                                     <th class="py-3 px-4">Test Paper</th>
+                                    <th class="py-3 px-4">Status</th>
                                     <th class="py-3 px-4">Score</th>
                                     <th class="py-3 px-4">%</th>
                                     <th class="py-3 px-4">Time</th>
@@ -920,7 +1014,7 @@
 
                 <div>
                     <label for="tm-subtitle" class="block text-xs font-bold uppercase text-slate-600 mb-1">Subtitle</label>
-                    <input id="tm-subtitle" type="text" placeholder="e.g. RHCSA Preparation — Objective Test Paper" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-redhat-600">
+                    <input id="tm-subtitle" type="text" placeholder="e.g. RHCSA Preparation — Objective &amp; Practical Paper" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-redhat-600">
                 </div>
 
                 <div>
@@ -930,7 +1024,7 @@
 
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
-                        <label for="tm-marks" class="block text-xs font-bold uppercase text-slate-600 mb-1">Marks / Question</label>
+                        <label for="tm-marks" class="block text-xs font-bold uppercase text-slate-600 mb-1">Default Marks / Q</label>
                         <input id="tm-marks" type="number" min="1" max="20" value="1" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-redhat-600">
                     </div>
                     <div>
@@ -979,7 +1073,7 @@
     </div>
 
     <!-- =========================================================
-         MODAL: EDIT EXISTING QUESTION
+         MODAL: EDIT EXISTING QUESTION (ALL 3 TYPES)
          ========================================================= -->
     <div id="question-edit-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 overflow-y-auto">
         <div class="bg-white rounded-2xl max-w-2xl w-full overflow-hidden shadow-2xl border border-slate-200 my-8">
@@ -989,42 +1083,68 @@
             </div>
             <form id="question-edit-form" class="p-6 space-y-4">
                 <input type="hidden" id="eq-id">
-                <div>
-                    <label for="eq-question" class="block text-xs font-bold uppercase text-slate-600 mb-1">Question Text</label>
-                    <textarea id="eq-question" rows="3" required class="w-full p-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-redhat-600"></textarea>
-                </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div class="flex items-center gap-2">
-                        <button type="button" data-eq-correct="A" class="eq-correct-btn w-9 h-9 rounded-lg border font-bold text-xs shrink-0">A</button>
-                        <input id="eq-opt-a" type="text" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label for="eq-type" class="block text-xs font-bold uppercase text-slate-600 mb-1">Question Type</label>
+                        <select id="eq-type" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-medium">
+                            <option value="single_choice">Single Choice (MCQ)</option>
+                            <option value="multi_select">Multiple Answers</option>
+                            <option value="written">Written / Subjective</option>
+                        </select>
                     </div>
-                    <div class="flex items-center gap-2">
-                        <button type="button" data-eq-correct="B" class="eq-correct-btn w-9 h-9 rounded-lg border font-bold text-xs shrink-0">B</button>
-                        <input id="eq-opt-b" type="text" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                    <div>
+                        <label for="eq-marks" class="block text-xs font-bold uppercase text-slate-600 mb-1">Marks (0 = Default)</label>
+                        <input id="eq-marks" type="number" min="0" max="100" value="0" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
                     </div>
-                    <div class="flex items-center gap-2">
-                        <button type="button" data-eq-correct="C" class="eq-correct-btn w-9 h-9 rounded-lg border font-bold text-xs shrink-0">C</button>
-                        <input id="eq-opt-c" type="text" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
-                    </div>
-                    <div class="flex items-center gap-2">
-                        <button type="button" data-eq-correct="D" class="eq-correct-btn w-9 h-9 rounded-lg border font-bold text-xs shrink-0">D</button>
-                        <input id="eq-opt-d" type="text" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
-                    </div>
-                </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                         <label for="eq-topic" class="block text-xs font-bold uppercase text-slate-600 mb-1">Topic</label>
                         <input id="eq-topic" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
                     </div>
-                    <div>
-                        <label for="eq-explanation" class="block text-xs font-bold uppercase text-slate-600 mb-1">Explanation</label>
-                        <input id="eq-explanation" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                </div>
+
+                <div>
+                    <label for="eq-question" class="block text-xs font-bold uppercase text-slate-600 mb-1">Question Text</label>
+                    <textarea id="eq-question" rows="3" required class="w-full p-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-redhat-600"></textarea>
+                </div>
+
+                <div id="eq-options-section" class="space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold uppercase text-slate-600">Options &amp; Correct Answer(s)</span>
+                        <label class="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                            <input id="eq-is-command" type="checkbox" class="rounded border-slate-300 text-redhat-600 focus:ring-redhat-600">
+                            <span>Monospace command font</span>
+                        </label>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="flex items-center gap-2">
+                            <button type="button" data-eq-correct="A" class="eq-correct-btn w-9 h-9 rounded-lg border font-bold text-xs shrink-0">A</button>
+                            <input id="eq-opt-a" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button type="button" data-eq-correct="B" class="eq-correct-btn w-9 h-9 rounded-lg border font-bold text-xs shrink-0">B</button>
+                            <input id="eq-opt-b" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button type="button" data-eq-correct="C" class="eq-correct-btn w-9 h-9 rounded-lg border font-bold text-xs shrink-0">C</button>
+                            <input id="eq-opt-c" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button type="button" data-eq-correct="D" class="eq-correct-btn w-9 h-9 rounded-lg border font-bold text-xs shrink-0">D</button>
+                            <input id="eq-opt-d" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                        </div>
                     </div>
                 </div>
-                <label class="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
-                    <input id="eq-is-command" type="checkbox" class="rounded border-slate-300 text-redhat-600 focus:ring-redhat-600">
-                    <span>Render options in monospace command font</span>
-                </label>
+
+                <div id="eq-model-answer-wrap">
+                    <label for="eq-model-answer" class="block text-xs font-bold uppercase text-slate-600 mb-1">Expected / Model Answer (for Written Questions)</label>
+                    <textarea id="eq-model-answer" rows="2" class="w-full p-2.5 rounded-xl border border-slate-300 font-mono text-xs sm:text-sm"></textarea>
+                </div>
+
+                <div>
+                    <label for="eq-explanation" class="block text-xs font-bold uppercase text-slate-600 mb-1">Explanation (Optional)</label>
+                    <input id="eq-explanation" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                </div>
+
                 <div class="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
                     <button id="btn-cancel-q-edit" type="button" class="px-4 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-700">Cancel</button>
                     <button type="submit" class="px-5 py-2 rounded-xl bg-redhat-600 hover:bg-redhat-700 text-white text-sm font-semibold">Save Changes</button>
@@ -1034,7 +1154,7 @@
     </div>
 
     <!-- =========================================================
-         MODAL: VIEW STUDENT ATTEMPT ANSWER SHEET
+         MODAL: VIEW / CHECK & GRADE STUDENT ATTEMPT SHEET
          ========================================================= -->
     <div id="attempt-detail-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 overflow-y-auto">
         <div class="bg-white rounded-2xl max-w-4xl w-full overflow-hidden shadow-2xl border border-slate-200 my-8 flex flex-col max-h-[90vh]">
@@ -1045,11 +1165,16 @@
                 </div>
                 <button id="btn-close-attempt-detail" type="button" class="text-slate-400 hover:text-white text-lg">✕</button>
             </div>
-            <div id="adm-body" class="p-6 overflow-y-auto space-y-4"></div>
+            <div id="adm-body" class="p-6 overflow-y-auto space-y-4 flex-1"></div>
+            <div id="adm-grade-footer" class="hidden border-t border-slate-200 bg-slate-50 px-6 py-4 flex flex-wrap items-center justify-between gap-3 shrink-0">
+                <div id="adm-live-score-summary" class="text-sm font-bold text-slate-800"></div>
+                <button id="btn-save-attempt-grades" type="button" class="px-5 py-2.5 rounded-xl bg-redhat-600 hover:bg-redhat-700 text-white text-sm font-semibold shadow-sm transition">
+                    Save Marks &amp; Finalize
+                </button>
+            </div>
         </div>
     </div>
 
-    <!-- Application Scripts (classic scripts work identically on Cloudflare AND file://) -->
     <script src="./js/rh124-seed.js"></script>
     <script src="./js/mcq-parser.js"></script>
     <script src="./js/api-client.js"></script>

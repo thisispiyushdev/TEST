@@ -3,6 +3,7 @@ import { DEFAULT_RH124_TEST, DEFAULT_RH124_QUESTIONS } from "./rh124-data.js";
 const VALID_TRACKS = new Set(["RH124", "RH134", "EX200", "RH294", "RHEL"]);
 const VALID_STATUSES = new Set(["draft", "published", "archived"]);
 const VALID_OPTIONS = new Set(["A", "B", "C", "D"]);
+const VALID_QUESTION_TYPES = new Set(["single_choice", "multi_select", "written"]);
 
 const SCHEMA_STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS tests (
@@ -26,14 +27,18 @@ const SCHEMA_STATEMENTS = [
     test_id TEXT NOT NULL REFERENCES tests(id) ON DELETE CASCADE,
     sort_order INTEGER NOT NULL,
     question_text TEXT NOT NULL,
-    option_a TEXT NOT NULL,
-    option_b TEXT NOT NULL,
-    option_c TEXT NOT NULL,
-    option_d TEXT NOT NULL,
-    correct_option TEXT NOT NULL CHECK (correct_option IN ('A', 'B', 'C', 'D')),
+    option_a TEXT NOT NULL DEFAULT '',
+    option_b TEXT NOT NULL DEFAULT '',
+    option_c TEXT NOT NULL DEFAULT '',
+    option_d TEXT NOT NULL DEFAULT '',
+    correct_option TEXT NOT NULL DEFAULT 'A' CHECK (correct_option IN ('A', 'B', 'C', 'D')),
     is_command_options INTEGER NOT NULL DEFAULT 0,
     topic TEXT NOT NULL DEFAULT '',
     explanation TEXT NOT NULL DEFAULT '',
+    question_type TEXT NOT NULL DEFAULT 'single_choice',
+    correct_options_json TEXT NOT NULL DEFAULT '[]',
+    model_answer TEXT NOT NULL DEFAULT '',
+    marks INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS idx_questions_test_order ON questions(test_id, sort_order)`,
@@ -49,12 +54,17 @@ const SCHEMA_STATEMENTS = [
     correct_count INTEGER NOT NULL,
     incorrect_count INTEGER NOT NULL,
     unanswered_count INTEGER NOT NULL,
-    score INTEGER NOT NULL,
-    total_marks INTEGER NOT NULL,
+    score REAL NOT NULL,
+    total_marks REAL NOT NULL,
     percentage INTEGER NOT NULL,
     elapsed_seconds INTEGER NOT NULL,
     answers_json TEXT NOT NULL,
     review_snapshot_json TEXT NOT NULL,
+    grading_status TEXT NOT NULL DEFAULT 'graded',
+    pending_written_count INTEGER NOT NULL DEFAULT 0,
+    auto_score REAL NOT NULL DEFAULT 0,
+    manual_score REAL NOT NULL DEFAULT 0,
+    graded_at TEXT NOT NULL DEFAULT '',
     submitted_at TEXT NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS idx_attempts_test_submitted ON attempts(test_id, submitted_at DESC)`,
@@ -88,11 +98,13 @@ function randomId(prefix = "id") {
 }
 
 function slugify(input) {
-  return String(input || "redhat-test")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 48) || "redhat-test";
+  return (
+    String(input || "redhat-test")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 48) || "redhat-test"
+  );
 }
 
 function toBase64Url(bytes) {
@@ -131,13 +143,7 @@ async function hashPasswordPBKDF2(password, saltHex) {
   const saltBytes = saltHex
     ? Uint8Array.from(saltHex.match(/.{2}/g).map((h) => parseInt(h, 16)))
     : crypto.getRandomValues(new Uint8Array(16));
-  const keyMaterial = await crypto.subtle.importKey(
-    "raw",
-    enc.encode(password),
-    "PBKDF2",
-    false,
-    ["deriveBits"]
-  );
+  const keyMaterial = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]);
   const bits = await crypto.subtle.deriveBits(
     { name: "PBKDF2", salt: saltBytes, iterations: 100000, hash: "SHA-256" },
     keyMaterial,
@@ -175,13 +181,7 @@ async function getSigningSecret(env) {
 async function signToken(payload, secret) {
   const enc = new TextEncoder();
   const body = toBase64Url(enc.encode(JSON.stringify(payload)));
-  const key = await crypto.subtle.importKey(
-    "raw",
-    enc.encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"]
-  );
+  const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const sig = await crypto.subtle.sign("HMAC", key, enc.encode(body));
   return `${body}.${toBase64Url(sig)}`;
 }
@@ -193,13 +193,7 @@ async function verifyToken(token, secret) {
   const [body, sigB64] = parts;
   const enc = new TextEncoder();
   try {
-    const key = await crypto.subtle.importKey(
-      "raw",
-      enc.encode(secret),
-      { name: "HMAC", hash: "SHA-256" },
-      false,
-      ["verify"]
-    );
+    const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
     const sigBytes = fromBase64Url(sigB64);
     const ok = await crypto.subtle.verify("HMAC", key, sigBytes, enc.encode(body));
     if (!ok) return null;
@@ -259,17 +253,34 @@ async function isUsingDefaultPassword(env) {
   return !storedRow;
 }
 
-// Idempotent DB schema bootstrap + RH124 Book 1 auto-seed
+async function ensureColumn(db, tableName, colName, alterSql) {
+  const { results } = await db.prepare(`PRAGMA table_info(${tableName})`).all();
+  const hasCol = (results || []).some((r) => r.name === colName);
+  if (!hasCol) {
+    await db.prepare(alterSql).run();
+  }
+}
+
+// Idempotent DB schema bootstrap + migration + RH124 Book 1 auto-seed
 async function ensureInitialized(env) {
   if (!env.DB) {
     throw new Error("D1 database binding 'DB' is missing in wrangler configuration.");
   }
   await env.DB.batch(SCHEMA_STATEMENTS.map((sql) => env.DB.prepare(sql)));
 
-  // Only auto-seed if database has zero tests AND wasn't explicitly seeded before
-  const initRow = await env.DB.prepare("SELECT value FROM teacher_settings WHERE key = ?")
-    .bind("rh124_seeded")
-    .first();
+  // Upgrade legacy DBs that ran migration 0001 before 0003
+  await ensureColumn(env.DB, "questions", "question_type", "ALTER TABLE questions ADD COLUMN question_type TEXT NOT NULL DEFAULT 'single_choice'");
+  await ensureColumn(env.DB, "questions", "correct_options_json", "ALTER TABLE questions ADD COLUMN correct_options_json TEXT NOT NULL DEFAULT '[]'");
+  await ensureColumn(env.DB, "questions", "model_answer", "ALTER TABLE questions ADD COLUMN model_answer TEXT NOT NULL DEFAULT ''");
+  await ensureColumn(env.DB, "questions", "marks", "ALTER TABLE questions ADD COLUMN marks INTEGER NOT NULL DEFAULT 0");
+
+  await ensureColumn(env.DB, "attempts", "grading_status", "ALTER TABLE attempts ADD COLUMN grading_status TEXT NOT NULL DEFAULT 'graded'");
+  await ensureColumn(env.DB, "attempts", "pending_written_count", "ALTER TABLE attempts ADD COLUMN pending_written_count INTEGER NOT NULL DEFAULT 0");
+  await ensureColumn(env.DB, "attempts", "auto_score", "ALTER TABLE attempts ADD COLUMN auto_score REAL NOT NULL DEFAULT 0");
+  await ensureColumn(env.DB, "attempts", "manual_score", "ALTER TABLE attempts ADD COLUMN manual_score REAL NOT NULL DEFAULT 0");
+  await ensureColumn(env.DB, "attempts", "graded_at", "ALTER TABLE attempts ADD COLUMN graded_at TEXT NOT NULL DEFAULT ''");
+
+  const initRow = await env.DB.prepare("SELECT value FROM teacher_settings WHERE key = ?").bind("rh124_seeded").first();
   if (initRow) return;
 
   const existing = await env.DB.prepare("SELECT COUNT(*) AS cnt FROM tests").first();
@@ -304,8 +315,8 @@ async function ensureInitialized(env) {
       stmts.push(
         env.DB.prepare(
           `INSERT OR IGNORE INTO questions
-           (id, test_id, sort_order, question_text, option_a, option_b, option_c, option_d, correct_option, is_command_options, topic, explanation, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+           (id, test_id, sort_order, question_text, option_a, option_b, option_c, option_d, correct_option, is_command_options, topic, explanation, question_type, correct_options_json, model_answer, marks, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'single_choice', ?, '', 0, ?)`
         ).bind(
           q.id,
           t.id,
@@ -319,13 +330,13 @@ async function ensureInitialized(env) {
           q.is_command_options,
           q.topic || "",
           q.explanation || "",
+          JSON.stringify([q.correct_option]),
           now
         )
       );
     }
     stmts.push(
-      env.DB.prepare("INSERT OR IGNORE INTO teacher_settings (key, value, updated_at) VALUES (?, ?, ?)")
-        .bind("rh124_seeded", "1", now)
+      env.DB.prepare("INSERT OR IGNORE INTO teacher_settings (key, value, updated_at) VALUES (?, ?, ?)").bind("rh124_seeded", "1", now)
     );
     await env.DB.batch(stmts);
   } else {
@@ -343,32 +354,119 @@ async function readJsonBody(request) {
   }
 }
 
+function normalizeOptionKeys(rawInput) {
+  const list = Array.isArray(rawInput)
+    ? rawInput
+    : typeof rawInput === "string"
+      ? rawInput.split(/[,\s&+/|]+/)
+      : [];
+  const unique = new Set();
+  for (const item of list) {
+    const k = String(item || "").trim().toUpperCase();
+    if (VALID_OPTIONS.has(k)) unique.add(k);
+  }
+  return ["A", "B", "C", "D"].filter((k) => unique.has(k));
+}
+
+function getRowCorrectOptions(row) {
+  const qType = VALID_QUESTION_TYPES.has(row.question_type) ? row.question_type : "single_choice";
+  if (qType === "written") return [];
+  try {
+    const parsed = JSON.parse(row.correct_options_json || "[]");
+    const norm = normalizeOptionKeys(parsed);
+    if (norm.length > 0) return norm;
+  } catch {
+    // Fallback to single correct_option
+  }
+  return VALID_OPTIONS.has(row.correct_option) ? [row.correct_option] : [];
+}
+
+function formatAdminQuestionRow(row) {
+  const qType = VALID_QUESTION_TYPES.has(row.question_type) ? row.question_type : "single_choice";
+  const correctOptions = getRowCorrectOptions(row);
+  return {
+    ...row,
+    question_type: qType,
+    correct_option: qType === "written" ? "" : (correctOptions[0] || row.correct_option || ""),
+    correct_options: correctOptions,
+    model_answer: row.model_answer || "",
+    marks: Number(row.marks || 0)
+  };
+}
+
 function sanitizeQuestionInput(q) {
+  const rawType = String(q.question_type || q.questionType || "single_choice").trim().toLowerCase();
+  const questionType = VALID_QUESTION_TYPES.has(rawType) ? rawType : "single_choice";
   const questionText = String(q.question_text || q.question || "").trim();
+  const topic = String(q.topic || "").trim().slice(0, 80);
+  const explanation = String(q.explanation || "").trim().slice(0, 2000);
+  const modelAnswer = String(q.model_answer ?? q.modelAnswer ?? "").trim().slice(0, 4000);
+  const marksRaw = Number(q.marks ?? 0);
+  const marks = Number.isInteger(marksRaw) && marksRaw >= 0 && marksRaw <= 100 ? marksRaw : 0;
+  const isCmd = q.is_command_options ?? q.isCommandOptions ? 1 : 0;
+
+  if (!questionText) return { error: "Question text is required." };
+
+  if (questionType === "written") {
+    return {
+      data: {
+        question_type: "written",
+        question_text: questionText,
+        option_a: "",
+        option_b: "",
+        option_c: "",
+        option_d: "",
+        correct_option: "A", // internal DB constraint placeholder; never exposed for written
+        correct_options_json: "[]",
+        model_answer: modelAnswer,
+        is_command_options: isCmd,
+        topic,
+        explanation,
+        marks
+      }
+    };
+  }
+
   const optA = String(q.option_a ?? q.options?.A ?? "").trim();
   const optB = String(q.option_b ?? q.options?.B ?? "").trim();
   const optC = String(q.option_c ?? q.options?.C ?? "").trim();
   const optD = String(q.option_d ?? q.options?.D ?? "").trim();
-  const correct = String(q.correct_option ?? q.correct ?? "").trim().toUpperCase();
-  const isCmd = q.is_command_options ?? q.isCommandOptions ? 1 : 0;
-  const topic = String(q.topic || "").trim().slice(0, 80);
-  const explanation = String(q.explanation || "").trim().slice(0, 1500);
 
-  if (!questionText) return { error: "Question text is required." };
-  if (!optA || !optB || !optC || !optD) return { error: "All four options (A, B, C, D) are required." };
-  if (!VALID_OPTIONS.has(correct)) return { error: "Correct option must be A, B, C, or D." };
+  if (!optA || !optB || !optC || !optD) {
+    return { error: "All four options (A, B, C, D) are required for choice questions." };
+  }
+
+  let correctOptions = normalizeOptionKeys(q.correct_options ?? q.correctOptions);
+  if (correctOptions.length === 0) {
+    const single = String(q.correct_option ?? q.correct ?? "").trim().toUpperCase();
+    if (VALID_OPTIONS.has(single)) correctOptions = [single];
+  }
+
+  if (questionType === "single_choice") {
+    if (correctOptions.length !== 1) {
+      return { error: "Select exactly one correct option (A, B, C, or D)." };
+    }
+  } else if (questionType === "multi_select") {
+    if (correctOptions.length < 1) {
+      return { error: "Select at least one correct option (A–D) for multiple-answer questions." };
+    }
+  }
 
   return {
     data: {
+      question_type: questionType,
       question_text: questionText,
       option_a: optA,
       option_b: optB,
       option_c: optC,
       option_d: optD,
-      correct_option: correct,
+      correct_option: correctOptions[0],
+      correct_options_json: JSON.stringify(correctOptions),
+      model_answer: modelAnswer,
       is_command_options: isCmd,
       topic,
-      explanation
+      explanation,
+      marks
     }
   };
 }
@@ -439,6 +537,48 @@ async function renumberQuestions(db, testId) {
     db.prepare("UPDATE questions SET sort_order = ? WHERE id = ?").bind(idx + 1, row.id)
   );
   await db.batch(stmts);
+}
+
+function buildPublicAttemptResponse(attemptRow, reviewItems, showAnswersImmediately) {
+  let review = null;
+  if (showAnswersImmediately) {
+    review = reviewItems;
+  } else {
+    // Still allow student to see their own written answers & teacher marks/feedback if graded, without leaking MCQ keys
+    const writtenOnly = reviewItems.filter((item) => item.questionType === "written");
+    if (writtenOnly.length > 0) {
+      review = writtenOnly.map((item) => ({
+        ...item,
+        modelAnswer: ""
+      }));
+    }
+  }
+
+  return {
+    attemptId: attemptRow.id,
+    testId: attemptRow.test_id,
+    testTitle: attemptRow.test_title,
+    studentName: attemptRow.student_name,
+    studentIdentifier: attemptRow.student_identifier,
+    testDate: attemptRow.test_date,
+    elapsedSeconds: attemptRow.elapsed_seconds,
+    totalQuestions: attemptRow.total_questions,
+    marksPerQuestion: attemptRow.marks_per_question,
+    correctCount: attemptRow.correct_count,
+    incorrectCount: attemptRow.incorrect_count,
+    unansweredCount: attemptRow.unanswered_count,
+    score: Number(attemptRow.score),
+    totalMarks: Number(attemptRow.total_marks),
+    percentage: attemptRow.percentage,
+    gradingStatus: attemptRow.grading_status || "graded",
+    pendingWrittenCount: Number(attemptRow.pending_written_count || 0),
+    autoScore: Number(attemptRow.auto_score || 0),
+    manualScore: Number(attemptRow.manual_score || 0),
+    gradedAt: attemptRow.graded_at || "",
+    showAnswersImmediately: Boolean(showAnswersImmediately),
+    submittedAt: attemptRow.submitted_at,
+    review
+  };
 }
 
 async function handleApi(request, env) {
@@ -529,7 +669,10 @@ async function handleApi(request, env) {
       `SELECT t.id, t.title, t.subtitle, t.track, t.description, t.marks_per_question,
               t.duration_minutes, t.status, t.is_featured, t.show_answers_immediately,
               t.shuffle_questions, t.shuffle_options, t.created_at, t.updated_at,
-              COUNT(q.id) AS question_count
+              COUNT(q.id) AS question_count,
+              COALESCE(SUM(CASE WHEN q.marks > 0 THEN q.marks ELSE t.marks_per_question END), 0) AS total_marks,
+              SUM(CASE WHEN q.question_type = 'written' THEN 1 ELSE 0 END) AS written_count,
+              SUM(CASE WHEN q.question_type = 'multi_select' THEN 1 ELSE 0 END) AS multi_count
        FROM tests t
        LEFT JOIN questions q ON q.test_id = t.id
        WHERE t.status = 'published'
@@ -555,7 +698,8 @@ async function handleApi(request, env) {
     if (!test) return errorJson("Test paper not found or not published.", 404);
 
     const { results } = await env.DB.prepare(
-      `SELECT id, sort_order, question_text, option_a, option_b, option_c, option_d, is_command_options, topic
+      `SELECT id, sort_order, question_text, option_a, option_b, option_c, option_d,
+              is_command_options, topic, question_type, marks
        FROM questions WHERE test_id = ? ORDER BY sort_order ASC`
     )
       .bind(testId)
@@ -571,26 +715,35 @@ async function handleApi(request, env) {
     }
 
     const questions = ordered.map((q, idx) => {
-      const optionEntries = [
-        { origKey: "A", text: q.option_a },
-        { origKey: "B", text: q.option_b },
-        { origKey: "C", text: q.option_c },
-        { origKey: "D", text: q.option_d }
-      ];
-      const finalOptions = test.shuffle_options ? shuffleArray(optionEntries) : optionEntries;
+      const qType = VALID_QUESTION_TYPES.has(q.question_type) ? q.question_type : "single_choice";
+      const qMarks = Number(q.marks || 0) > 0 ? Number(q.marks) : Number(test.marks_per_question || 1);
+
+      let options = [];
+      if (qType !== "written") {
+        const optionEntries = [
+          { origKey: "A", text: q.option_a },
+          { origKey: "B", text: q.option_b },
+          { origKey: "C", text: q.option_c },
+          { origKey: "D", text: q.option_d }
+        ];
+        const finalOptions = test.shuffle_options ? shuffleArray(optionEntries) : optionEntries;
+        options = finalOptions.map((item, optIdx) => ({
+          displayKey: ["A", "B", "C", "D"][optIdx],
+          valueKey: item.origKey,
+          text: item.text
+        }));
+      }
 
       return {
         id: q.id,
         displayNumber: idx + 1,
         sortOrder: q.sort_order,
+        questionType: qType,
+        marks: qMarks,
         question: q.question_text,
         isCommandOptions: Boolean(q.is_command_options),
         topic: q.topic || "",
-        options: finalOptions.map((item, optIdx) => ({
-          displayKey: ["A", "B", "C", "D"][optIdx],
-          valueKey: item.origKey,
-          text: item.text
-        }))
+        options
       };
     });
 
@@ -609,6 +762,7 @@ async function handleApi(request, env) {
     const testDate = String(body.testDate || new Date().toISOString().slice(0, 10)).slice(0, 20);
     const elapsedSeconds = Math.max(0, Math.round(Number(body.elapsedSeconds || 0)));
     const rawAnswers = body.answers && typeof body.answers === "object" ? body.answers : {};
+    const rawWritten = body.writtenAnswers && typeof body.writtenAnswers === "object" ? body.writtenAnswers : {};
     const questionOrder = Array.isArray(body.questionOrder) ? body.questionOrder : null;
 
     const test = await env.DB.prepare("SELECT * FROM tests WHERE id = ? AND status = 'published'")
@@ -618,7 +772,8 @@ async function handleApi(request, env) {
 
     const { results: dbQuestions } = await env.DB.prepare(
       `SELECT id, sort_order, question_text, option_a, option_b, option_c, option_d,
-              correct_option, is_command_options, topic, explanation
+              correct_option, is_command_options, topic, explanation,
+              question_type, correct_options_json, model_answer, marks
        FROM questions WHERE test_id = ? ORDER BY sort_order ASC`
     )
       .bind(testId)
@@ -628,7 +783,6 @@ async function handleApi(request, env) {
       return errorJson("Test has no questions to grade.", 400);
     }
 
-    // Preserve student's display order if shuffled, else canonical sort_order
     const qMap = new Map(dbQuestions.map((q) => [q.id, q]));
     let orderedQuestions = dbQuestions;
     if (questionOrder && questionOrder.length === dbQuestions.length) {
@@ -638,21 +792,109 @@ async function handleApi(request, env) {
       }
     }
 
+    const defaultMarks = Number(test.marks_per_question || 1);
     let correctCount = 0;
     let incorrectCount = 0;
     let unansweredCount = 0;
+    let pendingWrittenCount = 0;
+    let autoScore = 0;
+    let totalMarks = 0;
     const cleanAnswers = {};
 
     const reviewItems = orderedQuestions.map((q, idx) => {
-      const ans = rawAnswers[q.id] ? String(rawAnswers[q.id]).toUpperCase() : "";
+      const qType = VALID_QUESTION_TYPES.has(q.question_type) ? q.question_type : "single_choice";
+      const maxMarks = Number(q.marks || 0) > 0 ? Number(q.marks) : defaultMarks;
+      totalMarks += maxMarks;
+
+      if (qType === "written") {
+        const writtenText = String(rawWritten[q.id] ?? (typeof rawAnswers[q.id] === "string" ? rawAnswers[q.id] : "")).trim();
+        if (writtenText) cleanAnswers[q.id] = writtenText;
+        else unansweredCount++;
+        pendingWrittenCount++;
+
+        return {
+          id: q.id,
+          displayNumber: idx + 1,
+          questionType: "written",
+          maxMarks,
+          question: q.question_text,
+          options: null,
+          userAnswer: null,
+          userAnswers: [],
+          writtenAnswer: writtenText,
+          correctOption: null,
+          correctOptions: [],
+          modelAnswer: q.model_answer || "",
+          awardedMarks: null,
+          teacherFeedback: "",
+          status: "pending_review",
+          isCommandOptions: Boolean(q.is_command_options),
+          topic: q.topic || "",
+          explanation: q.explanation || ""
+        };
+      }
+
+      const correctOptions = getRowCorrectOptions(q);
+
+      if (qType === "multi_select") {
+        const selectedArr = normalizeOptionKeys(rawAnswers[q.id]);
+        if (selectedArr.length > 0) cleanAnswers[q.id] = selectedArr;
+
+        const isCorrect =
+          selectedArr.length === correctOptions.length &&
+          selectedArr.every((k, i) => k === correctOptions[i]);
+
+        let status = "unanswered";
+        let awardedMarks = 0;
+        if (selectedArr.length === 0) {
+          unansweredCount++;
+        } else if (isCorrect) {
+          correctCount++;
+          awardedMarks = maxMarks;
+          autoScore += maxMarks;
+          status = "correct";
+        } else {
+          incorrectCount++;
+          status = "incorrect";
+        }
+
+        return {
+          id: q.id,
+          displayNumber: idx + 1,
+          questionType: "multi_select",
+          maxMarks,
+          question: q.question_text,
+          options: { A: q.option_a, B: q.option_b, C: q.option_c, D: q.option_d },
+          userAnswer: selectedArr.join(","),
+          userAnswers: selectedArr,
+          writtenAnswer: "",
+          correctOption: correctOptions[0] || "",
+          correctOptions,
+          modelAnswer: q.model_answer || "",
+          awardedMarks,
+          teacherFeedback: "",
+          status,
+          isCommandOptions: Boolean(q.is_command_options),
+          topic: q.topic || "",
+          explanation: q.explanation || ""
+        };
+      }
+
+      // Default: single_choice
+      const rawSingle = Array.isArray(rawAnswers[q.id]) ? rawAnswers[q.id][0] : rawAnswers[q.id];
+      const ans = rawSingle ? String(rawSingle).toUpperCase() : "";
       const validAns = VALID_OPTIONS.has(ans) ? ans : null;
       if (validAns) cleanAnswers[q.id] = validAns;
 
+      const correctKey = correctOptions[0] || q.correct_option;
       let status = "unanswered";
+      let awardedMarks = 0;
       if (!validAns) {
         unansweredCount++;
-      } else if (validAns === q.correct_option) {
+      } else if (validAns === correctKey) {
         correctCount++;
+        awardedMarks = maxMarks;
+        autoScore += maxMarks;
         status = "correct";
       } else {
         incorrectCount++;
@@ -662,15 +904,18 @@ async function handleApi(request, env) {
       return {
         id: q.id,
         displayNumber: idx + 1,
+        questionType: "single_choice",
+        maxMarks,
         question: q.question_text,
-        options: {
-          A: q.option_a,
-          B: q.option_b,
-          C: q.option_c,
-          D: q.option_d
-        },
+        options: { A: q.option_a, B: q.option_b, C: q.option_c, D: q.option_d },
         userAnswer: validAns,
-        correctOption: q.correct_option,
+        userAnswers: validAns ? [validAns] : [],
+        writtenAnswer: "",
+        correctOption: correctKey,
+        correctOptions: [correctKey],
+        modelAnswer: q.model_answer || "",
+        awardedMarks,
+        teacherFeedback: "",
         status,
         isCommandOptions: Boolean(q.is_command_options),
         topic: q.topic || "",
@@ -679,19 +924,19 @@ async function handleApi(request, env) {
     });
 
     const totalQuestions = orderedQuestions.length;
-    const marksPerQuestion = Number(test.marks_per_question || 1);
-    const score = correctCount * marksPerQuestion;
-    const totalMarks = totalQuestions * marksPerQuestion;
+    const score = autoScore;
     const percentage = totalMarks > 0 ? Math.round((score / totalMarks) * 100) : 0;
+    const gradingStatus = pendingWrittenCount > 0 ? "pending_review" : "graded";
     const attemptId = randomId("att");
     const submittedAt = new Date().toISOString();
+    const gradedAt = pendingWrittenCount === 0 ? submittedAt : "";
 
     await env.DB.prepare(
       `INSERT INTO attempts
        (id, test_id, test_title, student_name, student_identifier, test_date, total_questions, marks_per_question,
         correct_count, incorrect_count, unanswered_count, score, total_marks, percentage, elapsed_seconds,
-        answers_json, review_snapshot_json, submitted_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        answers_json, review_snapshot_json, grading_status, pending_written_count, auto_score, manual_score, graded_at, submitted_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`
     )
       .bind(
         attemptId,
@@ -701,7 +946,7 @@ async function handleApi(request, env) {
         studentIdentifier,
         testDate,
         totalQuestions,
-        marksPerQuestion,
+        defaultMarks,
         correctCount,
         incorrectCount,
         unansweredCount,
@@ -711,32 +956,59 @@ async function handleApi(request, env) {
         elapsedSeconds,
         JSON.stringify(cleanAnswers),
         JSON.stringify(reviewItems),
+        gradingStatus,
+        pendingWrittenCount,
+        autoScore,
+        gradedAt,
         submittedAt
       )
       .run();
 
-    return json({
-      attemptId,
-      testId: test.id,
-      testTitle: test.title,
-      testSubtitle: test.subtitle,
-      track: test.track,
-      studentName,
-      studentIdentifier,
-      testDate,
-      elapsedSeconds,
-      totalQuestions,
-      marksPerQuestion,
-      correctCount,
-      incorrectCount,
-      unansweredCount,
+    const attemptRecord = {
+      id: attemptId,
+      test_id: test.id,
+      test_title: test.title,
+      student_name: studentName,
+      student_identifier: studentIdentifier,
+      test_date: testDate,
+      elapsed_seconds: elapsedSeconds,
+      total_questions: totalQuestions,
+      marks_per_question: defaultMarks,
+      correct_count: correctCount,
+      incorrect_count: incorrectCount,
+      unanswered_count: unansweredCount,
       score,
-      totalMarks,
+      total_marks: totalMarks,
       percentage,
-      showAnswersImmediately: Boolean(test.show_answers_immediately),
-      submittedAt,
-      review: test.show_answers_immediately ? reviewItems : null
-    });
+      grading_status: gradingStatus,
+      pending_written_count: pendingWrittenCount,
+      auto_score: autoScore,
+      manual_score: 0,
+      graded_at: gradedAt,
+      submitted_at: submittedAt
+    };
+
+    const payload = buildPublicAttemptResponse(attemptRecord, reviewItems, test.show_answers_immediately);
+    return json({ ...payload, testSubtitle: test.subtitle, track: test.track });
+  }
+
+  // Student receipt refresh by unique attemptId (to view teacher-checked written marks)
+  const publicAttemptMatch = path.match(/^\/api\/attempts\/([^/]+)$/);
+  if (publicAttemptMatch && method === "GET") {
+    const aid = decodeURIComponent(publicAttemptMatch[1]);
+    const attempt = await env.DB.prepare("SELECT * FROM attempts WHERE id = ?").bind(aid).first();
+    if (!attempt) return errorJson("Attempt record not found.", 404);
+    const test = await env.DB.prepare("SELECT subtitle, track, show_answers_immediately FROM tests WHERE id = ?")
+      .bind(attempt.test_id)
+      .first();
+    let reviewItems = [];
+    try {
+      reviewItems = JSON.parse(attempt.review_snapshot_json || "[]");
+    } catch {
+      reviewItems = [];
+    }
+    const payload = buildPublicAttemptResponse(attempt, reviewItems, test ? test.show_answers_immediately : 1);
+    return json({ ...payload, testSubtitle: test?.subtitle || "", track: test?.track || "RH124" });
   }
 
   // =========================================================
@@ -748,19 +1020,18 @@ async function handleApi(request, env) {
       return errorJson("Teacher authentication required.", 401);
     }
 
-    // List all tests (including drafts & archived) with question & attempt counts
     if (path === "/api/admin/tests" && method === "GET") {
       const { results } = await env.DB.prepare(
         `SELECT t.*,
                 (SELECT COUNT(*) FROM questions q WHERE q.test_id = t.id) AS question_count,
-                (SELECT COUNT(*) FROM attempts a WHERE a.test_id = t.id) AS attempt_count
+                (SELECT COUNT(*) FROM attempts a WHERE a.test_id = t.id) AS attempt_count,
+                (SELECT COUNT(*) FROM attempts a WHERE a.test_id = t.id AND a.grading_status = 'pending_review') AS pending_review_count
          FROM tests t
          ORDER BY t.is_featured DESC, t.updated_at DESC`
       ).all();
       return json({ tests: results || [] });
     }
 
-    // Create a new test paper
     if (path === "/api/admin/tests" && method === "POST") {
       const body = await readJsonBody(request);
       if (!body) return errorJson("Invalid JSON body.");
@@ -801,10 +1072,9 @@ async function handleApi(request, env) {
       );
       await env.DB.batch(stmts);
       const created = await env.DB.prepare("SELECT * FROM tests WHERE id = ?").bind(id).first();
-      return json({ test: { ...created, question_count: 0, attempt_count: 0 } }, 201);
+      return json({ test: { ...created, question_count: 0, attempt_count: 0, pending_review_count: 0 } }, 201);
     }
 
-    // Single test detail + all questions (with answers)
     const adminTestMatch = path.match(/^\/api\/admin\/tests\/([^/]+)$/);
     if (adminTestMatch) {
       const testId = decodeURIComponent(adminTestMatch[1]);
@@ -817,7 +1087,7 @@ async function handleApi(request, env) {
         )
           .bind(testId)
           .all();
-        return json({ test, questions: questions || [] });
+        return json({ test, questions: (questions || []).map(formatAdminQuestionRow) });
       }
 
       if (method === "PUT") {
@@ -870,7 +1140,6 @@ async function handleApi(request, env) {
       }
     }
 
-    // Duplicate a test paper + all questions
     const dupMatch = path.match(/^\/api\/admin\/tests\/([^/]+)\/duplicate$/);
     if (dupMatch && method === "POST") {
       const testId = decodeURIComponent(dupMatch[1]);
@@ -912,8 +1181,8 @@ async function handleApi(request, env) {
           env.DB.prepare(
             `INSERT INTO questions
              (id, test_id, sort_order, question_text, option_a, option_b, option_c, option_d,
-              correct_option, is_command_options, topic, explanation, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+              correct_option, is_command_options, topic, explanation, question_type, correct_options_json, model_answer, marks, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
           ).bind(
             randomId("q"),
             newId,
@@ -927,16 +1196,19 @@ async function handleApi(request, env) {
             q.is_command_options,
             q.topic,
             q.explanation,
+            q.question_type || "single_choice",
+            q.correct_options_json || "[]",
+            q.model_answer || "",
+            Number(q.marks || 0),
             now
           )
         );
       }
       await env.DB.batch(stmts);
       const created = await env.DB.prepare("SELECT * FROM tests WHERE id = ?").bind(newId).first();
-      return json({ test: { ...created, question_count: (srcQuestions || []).length, attempt_count: 0 } }, 201);
+      return json({ test: { ...created, question_count: (srcQuestions || []).length, attempt_count: 0, pending_review_count: 0 } }, 201);
     }
 
-    // Add single question
     const addQMatch = path.match(/^\/api\/admin\/tests\/([^/]+)\/questions$/);
     if (addQMatch && method === "POST") {
       const testId = decodeURIComponent(addQMatch[1]);
@@ -960,8 +1232,8 @@ async function handleApi(request, env) {
         env.DB.prepare(
           `INSERT INTO questions
            (id, test_id, sort_order, question_text, option_a, option_b, option_c, option_d,
-            correct_option, is_command_options, topic, explanation, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            correct_option, is_command_options, topic, explanation, question_type, correct_options_json, model_answer, marks, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         ).bind(
           qid,
           testId,
@@ -975,16 +1247,19 @@ async function handleApi(request, env) {
           d.is_command_options,
           d.topic,
           d.explanation,
+          d.question_type,
+          d.correct_options_json,
+          d.model_answer,
+          d.marks,
           now
         ),
         env.DB.prepare("UPDATE tests SET updated_at = ? WHERE id = ?").bind(now, testId)
       ]);
 
       const created = await env.DB.prepare("SELECT * FROM questions WHERE id = ?").bind(qid).first();
-      return json({ question: created }, 201);
+      return json({ question: formatAdminQuestionRow(created) }, 201);
     }
 
-    // Bulk import questions (from Smart Paste Auto-Detector or JSON import)
     const bulkQMatch = path.match(/^\/api\/admin\/tests\/([^/]+)\/questions\/bulk$/);
     if (bulkQMatch && method === "POST") {
       const testId = decodeURIComponent(bulkQMatch[1]);
@@ -1022,16 +1297,14 @@ async function handleApi(request, env) {
         startOrder = Number(maxRow?.max_order || 0) + 1;
       }
 
-      const createdIds = [];
       cleanList.forEach((d, idx) => {
         const qid = randomId("q");
-        createdIds.push(qid);
         stmts.push(
           env.DB.prepare(
             `INSERT INTO questions
              (id, test_id, sort_order, question_text, option_a, option_b, option_c, option_d,
-              correct_option, is_command_options, topic, explanation, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+              correct_option, is_command_options, topic, explanation, question_type, correct_options_json, model_answer, marks, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
           ).bind(
             qid,
             testId,
@@ -1045,6 +1318,10 @@ async function handleApi(request, env) {
             d.is_command_options,
             d.topic,
             d.explanation,
+            d.question_type,
+            d.correct_options_json,
+            d.model_answer,
+            d.marks,
             now
           )
         );
@@ -1059,10 +1336,9 @@ async function handleApi(request, env) {
         .bind(testId)
         .all();
 
-      return json({ insertedCount: cleanList.length, questions: allQuestions || [] }, 201);
+      return json({ insertedCount: cleanList.length, questions: (allQuestions || []).map(formatAdminQuestionRow) }, 201);
     }
 
-    // Reorder questions
     const reorderMatch = path.match(/^\/api\/admin\/tests\/([^/]+)\/reorder$/);
     if (reorderMatch && method === "PUT") {
       const testId = decodeURIComponent(reorderMatch[1]);
@@ -1080,7 +1356,6 @@ async function handleApi(request, env) {
       return json({ ok: true });
     }
 
-    // Update / Delete single question
     const adminQMatch = path.match(/^\/api\/admin\/questions\/([^/]+)$/);
     if (adminQMatch) {
       const qid = decodeURIComponent(adminQMatch[1]);
@@ -1099,7 +1374,8 @@ async function handleApi(request, env) {
           env.DB.prepare(
             `UPDATE questions
              SET question_text = ?, option_a = ?, option_b = ?, option_c = ?, option_d = ?,
-                 correct_option = ?, is_command_options = ?, topic = ?, explanation = ?
+                 correct_option = ?, is_command_options = ?, topic = ?, explanation = ?,
+                 question_type = ?, correct_options_json = ?, model_answer = ?, marks = ?
              WHERE id = ?`
           ).bind(
             d.question_text,
@@ -1111,12 +1387,16 @@ async function handleApi(request, env) {
             d.is_command_options,
             d.topic,
             d.explanation,
+            d.question_type,
+            d.correct_options_json,
+            d.model_answer,
+            d.marks,
             qid
           ),
           env.DB.prepare("UPDATE tests SET updated_at = ? WHERE id = ?").bind(now, existing.test_id)
         ]);
         const updated = await env.DB.prepare("SELECT * FROM questions WHERE id = ?").bind(qid).first();
-        return json({ question: updated });
+        return json({ question: formatAdminQuestionRow(updated) });
       }
 
       if (method === "DELETE") {
@@ -1129,7 +1409,6 @@ async function handleApi(request, env) {
       }
     }
 
-    // Student attempts list
     if (path === "/api/admin/attempts" && method === "GET") {
       const testId = url.searchParams.get("testId");
       let query;
@@ -1137,14 +1416,16 @@ async function handleApi(request, env) {
         query = env.DB.prepare(
           `SELECT id, test_id, test_title, student_name, student_identifier, test_date,
                   total_questions, marks_per_question, correct_count, incorrect_count,
-                  unanswered_count, score, total_marks, percentage, elapsed_seconds, submitted_at
+                  unanswered_count, score, total_marks, percentage, elapsed_seconds,
+                  grading_status, pending_written_count, auto_score, manual_score, graded_at, submitted_at
            FROM attempts WHERE test_id = ? ORDER BY submitted_at DESC LIMIT 500`
         ).bind(testId);
       } else {
         query = env.DB.prepare(
           `SELECT id, test_id, test_title, student_name, student_identifier, test_date,
                   total_questions, marks_per_question, correct_count, incorrect_count,
-                  unanswered_count, score, total_marks, percentage, elapsed_seconds, submitted_at
+                  unanswered_count, score, total_marks, percentage, elapsed_seconds,
+                  grading_status, pending_written_count, auto_score, manual_score, graded_at, submitted_at
            FROM attempts ORDER BY submitted_at DESC LIMIT 500`
         );
       }
@@ -1152,7 +1433,113 @@ async function handleApi(request, env) {
       return json({ attempts: results || [] });
     }
 
-    // Attempt detail or delete
+    // Teacher manual grading endpoint for written questions
+    const gradeAttemptMatch = path.match(/^\/api\/admin\/attempts\/([^/]+)\/grade$/);
+    if (gradeAttemptMatch && method === "POST") {
+      const aid = decodeURIComponent(gradeAttemptMatch[1]);
+      const attempt = await env.DB.prepare("SELECT * FROM attempts WHERE id = ?").bind(aid).first();
+      if (!attempt) return errorJson("Attempt not found.", 404);
+
+      const body = await readJsonBody(request);
+      if (!body || !body.grades || typeof body.grades !== "object") {
+        return errorJson("Grades map is required.", 400);
+      }
+
+      let reviewItems = [];
+      try {
+        reviewItems = JSON.parse(attempt.review_snapshot_json || "[]");
+      } catch {
+        return errorJson("Corrupted attempt snapshot.", 500);
+      }
+
+      let autoScore = 0;
+      let manualScore = 0;
+      let pendingWrittenCount = 0;
+      let correctCount = 0;
+      let incorrectCount = 0;
+      let unansweredCount = 0;
+      let totalMarks = 0;
+
+      for (const item of reviewItems) {
+        const maxMarks = Number(item.maxMarks || attempt.marks_per_question || 1);
+        totalMarks += maxMarks;
+
+        if (item.questionType === "written") {
+          const gradeInput = body.grades[item.id];
+          if (gradeInput && gradeInput.awardedMarks !== null && gradeInput.awardedMarks !== undefined && gradeInput.awardedMarks !== "") {
+            const num = Number(gradeInput.awardedMarks);
+            if (!Number.isFinite(num) || num < 0 || num > maxMarks) {
+              return errorJson(`Marks for Question ${item.displayNumber} must be between 0 and ${maxMarks}.`, 400);
+            }
+            const rounded = Math.round(num * 100) / 100;
+            item.awardedMarks = rounded;
+            item.teacherFeedback = String(gradeInput.feedback || "").trim().slice(0, 1000);
+            if (rounded >= maxMarks) {
+              item.status = "correct";
+              correctCount++;
+            } else if (rounded > 0) {
+              item.status = "partial";
+              correctCount++;
+            } else {
+              item.status = "incorrect";
+              if (!item.writtenAnswer) unansweredCount++;
+              else incorrectCount++;
+            }
+            manualScore += rounded;
+          } else if (item.awardedMarks !== null && item.awardedMarks !== undefined) {
+            manualScore += Number(item.awardedMarks);
+            if (item.status === "correct" || item.status === "partial") correctCount++;
+            else if (!item.writtenAnswer) unansweredCount++;
+            else incorrectCount++;
+          } else {
+            pendingWrittenCount++;
+            item.status = "pending_review";
+            if (!item.writtenAnswer) unansweredCount++;
+          }
+        } else {
+          const awarded = Number(item.awardedMarks || 0);
+          autoScore += awarded;
+          if (item.status === "correct") correctCount++;
+          else if (item.status === "incorrect") incorrectCount++;
+          else unansweredCount++;
+        }
+      }
+
+      const score = Math.round((autoScore + manualScore) * 100) / 100;
+      const percentage = totalMarks > 0 ? Math.round((score / totalMarks) * 100) : 0;
+      const gradingStatus = pendingWrittenCount === 0 ? "graded" : "pending_review";
+      const gradedAt = new Date().toISOString();
+
+      await env.DB.prepare(
+        `UPDATE attempts
+         SET correct_count = ?, incorrect_count = ?, unanswered_count = ?,
+             score = ?, total_marks = ?, percentage = ?,
+             grading_status = ?, pending_written_count = ?,
+             auto_score = ?, manual_score = ?, graded_at = ?,
+             review_snapshot_json = ?
+         WHERE id = ?`
+      )
+        .bind(
+          correctCount,
+          incorrectCount,
+          unansweredCount,
+          score,
+          totalMarks,
+          percentage,
+          gradingStatus,
+          pendingWrittenCount,
+          autoScore,
+          manualScore,
+          gradedAt,
+          JSON.stringify(reviewItems),
+          aid
+        )
+        .run();
+
+      const updated = await env.DB.prepare("SELECT * FROM attempts WHERE id = ?").bind(aid).first();
+      return json({ attempt: updated, review: reviewItems });
+    }
+
     const adminAttemptMatch = path.match(/^\/api\/admin\/attempts\/([^/]+)$/);
     if (adminAttemptMatch) {
       const aid = decodeURIComponent(adminAttemptMatch[1]);
@@ -1173,7 +1560,6 @@ async function handleApi(request, env) {
       }
     }
 
-    // Change teacher password
     if (path === "/api/admin/password" && method === "POST") {
       const body = await readJsonBody(request);
       if (!body) return errorJson("Invalid JSON body.");
