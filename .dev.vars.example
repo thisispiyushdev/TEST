@@ -1,0 +1,9 @@
+# Copy this file to .dev.vars for local `wrangler dev` testing.
+# Never commit .dev.vars with real production secrets.
+# In Cloudflare production, set secrets via:
+#   npx wrangler secret put TEACHER_PASSWORD
+#   npx wrangler secret put AUTH_SECRET
+
+TEACHER_ID=teacher
+TEACHER_PASSWORD=RedHat@124
+AUTH_SECRET=change-this-to-a-long-random-secret-string
